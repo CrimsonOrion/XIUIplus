@@ -133,8 +133,10 @@ namespace xiui
         this->settings_.show_identity = store.ReadBool("player", "show_identity", true);
         this->settings_.show_labels = store.ReadBool("player", "show_labels", true);
         this->settings_.show_values = store.ReadBool("player", "show_values", true);
-        this->settings_.resources_stacked = store.ReadBool("player", "resources_stacked", false);
-        this->settings_.resource_gap = std::clamp(store.ReadFloat("player", "resource_gap", 12), 0.0f, 48.0f);
+        // Local builds before 0.3 saved their own "Stack bars" option, with a 4 pixel gap. Carry it over.
+        const bool legacyStack = store.ReadBool("player", "stack_bars", false);
+        this->settings_.resources_stacked = store.ReadBool("player", "resources_stacked", legacyStack);
+        this->settings_.resource_gap = std::clamp(store.ReadFloat("player", "resource_gap", legacyStack ? 4.0f : 12.0f), 0.0f, 48.0f);
         const auto width = [&](const char* key) { return std::clamp(store.ReadFloat("player", key, 100), 25.0f, 100.0f); };
         const auto offset = [&](const char* key) { return std::clamp(store.ReadFloat("player", key, 0), -1000.0f, 1000.0f); };
         this->settings_.resource_width = {width("hp_width"), width("mp_width"), width("tp_width")};
@@ -534,9 +536,33 @@ namespace xiui
             if (this->settings_.show_values && formats[i] != 5)
                 textSpace = std::max(textSpace, 2 * (context.Design().TextHeight(values[i].style) + std::abs(values[i].offset_y)) - barHeight);
         }
-        this->state_.minimum_height = std::max(76.0f, textSpace + (this->settings_.show_identity ? 39.0f : 19.0f));
-        if (!xiv1) this->state_.bounds.height = std::max(this->state_.bounds.height, this->state_.minimum_height);
-        this->stacked_height_ = std::max(xiv1 ? 32.0f : 36.0f, textSpace + 4);
+        if (this->settings_.resources_stacked)
+        {
+            // Stacked rows fit their content exactly. XIV 1.0 draws fixed gauges whatever Bar height says,
+            // with text centered on the lower rim, so its rows are sized from the theme instead.
+            float rowSpace = textSpace;
+            if (xiv1)
+            {
+                rowSpace = 0;
+                for (size_t i = 0; i < styles.size(); ++i)
+                {
+                    if (i == 1 && !this->ShowsMP(snapshot)) continue;
+                    float text = this->settings_.show_labels ? context.Design().TextHeight(labels[i].style) : 0.0f;
+                    if (this->settings_.show_values && formats[i] != 5) text = std::max(text, context.Design().TextHeight(values[i].style) * 1.3f);
+                    rowSpace = std::max(rowSpace, ui::Xiv1ResourceHeight(i) + 3 + text * 0.5f);
+                }
+            }
+            this->stacked_height_ = std::max(14.0f, rowSpace);
+            this->state_.minimum_width = 160.0f;
+            this->state_.minimum_height = std::max(40.0f, this->ResourceArea(snapshot).height);
+            this->state_.bounds.height = this->state_.minimum_height;
+        }
+        else
+        {
+            this->state_.minimum_width = 430.0f;
+            this->state_.minimum_height = std::max(76.0f, textSpace + (this->settings_.show_identity ? 39.0f : 19.0f));
+            if (!xiv1) this->state_.bounds.height = std::max(this->state_.bounds.height, this->state_.minimum_height);
+        }
         const auto panel = this->ResourceArea(snapshot);
 
         float y = panel.y + 4.0f;

@@ -244,6 +244,23 @@ namespace xiui
             loaded.tp_value_text.visible = false; restored.Render(snapshot, context);
             Check(std::abs(restored.AttackTimerBounds(snapshot).y - attack.y) < .001f,
                 "resource text visibility does not move the mini timer anchor");
+            loaded.resources_stacked = true; restored.Render(snapshot, context);
+            const auto hpStack = restored.HPMeterBounds(snapshot), tpStack = restored.TPMeterBounds(snapshot);
+            Check(std::abs(hpStack.x - tpStack.x) < .001f && std::abs(hpStack.width - tpStack.width) < .001f &&
+                tpStack.y > hpStack.y + hpStack.height && restored.State().minimum_width < 430.0f &&
+                restored.State().bounds.height >= restored.State().minimum_height, "stacked bars share one column, HP above TP, in a window tall enough for every row");
+            loaded.hp_style.height = loaded.mp_style.height = loaded.tp_style.height = 12; restored.Render(snapshot, context);
+            const float xiv1Height = restored.State().bounds.height;
+            loaded.hp_style.height = loaded.mp_style.height = loaded.tp_style.height = 1; restored.State().bounds.height = 400; restored.Render(snapshot, context);
+            Check(std::abs(restored.State().bounds.height - xiv1Height) < .001f && restored.TPMeterBounds(snapshot).y - restored.HPMeterBounds(snapshot).y < 100,
+                "stacked XIV 1.0 rows fit the theme's fixed gauges: Bar height does not spread them and a tall window shrinks back");
+            restored.Save(store); player_module stackedCopy; stackedCopy.Load(store);
+            Check(stackedCopy.Settings().resources_stacked, "the stack setting survives reload");
+            auto legacyStore = settings_store::FromIniText("[player]\nstack_bars=1\n"); player_module legacyStack; legacyStack.Load(legacyStore);
+            Check(legacyStack.Settings().resources_stacked && legacyStack.Settings().resource_gap == 4, "the older Stack bars setting carries over with its gap");
+            loaded.resources_stacked = false; restored.Render(snapshot, context);
+            Check(restored.State().minimum_width == 430.0f && std::abs(restored.HPMeterBounds(snapshot).y - restored.TPMeterBounds(snapshot).y) < .001f,
+                "turning stacking off returns to one row and the normal minimum width");
             return true;
         }
         catch (const std::exception& error)
