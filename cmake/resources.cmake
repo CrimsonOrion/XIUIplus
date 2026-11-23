@@ -37,7 +37,7 @@ set(XIUI_BLUE_MAGIC_RESOURCE "${CMAKE_BINARY_DIR}/generated/xiui-bluemagic.rc")
 set_property(SOURCE "${XIUI_BLUE_MAGIC_RESOURCE}" PROPERTY OBJECT_DEPENDS
     "${CMAKE_SOURCE_DIR}/assets/bluemagic/blue_magic_learned.bgra;${CMAKE_SOURCE_DIR}/assets/bluemagic/blue_magic_learned.wav;${CMAKE_SOURCE_DIR}/assets/bluemagic/LICENSE.txt")
 set_property(SOURCE "${XIUI_MOB_RESOURCE}" PROPERTY OBJECT_DEPENDS
-    "${CMAKE_SOURCE_DIR}/assets/mobs/phoenix_mobs.bin;${CMAKE_SOURCE_DIR}/assets/mobs/README.md;${CMAKE_SOURCE_DIR}/assets/mobs/LICENSE-GPL-3.0.txt;${CMAKE_SOURCE_DIR}/assets/mobs/icons/physical.bgra;${CMAKE_SOURCE_DIR}/assets/mobs/icons/detection.bgra;${CMAKE_SOURCE_DIR}/assets/mobs/icons/LICENSE.txt")
+    "${CMAKE_SOURCE_DIR}/assets/mobs/phoenix_mobs.bin;${CMAKE_SOURCE_DIR}/assets/mobs/lsb_mobs.bin;${CMAKE_SOURCE_DIR}/assets/mobs/README.md;${CMAKE_SOURCE_DIR}/assets/mobs/LICENSE-GPL-3.0.txt;${CMAKE_SOURCE_DIR}/assets/mobs/icons/physical.bgra;${CMAKE_SOURCE_DIR}/assets/mobs/icons/detection.bgra;${CMAKE_SOURCE_DIR}/assets/mobs/icons/LICENSE.txt")
 configure_file("${CMAKE_SOURCE_DIR}/config/defaults.rc.in" "${CMAKE_BINARY_DIR}/generated/xiui-defaults.rc" @ONLY)
 set(XIUI_DEFAULTS_RESOURCE "${CMAKE_BINARY_DIR}/generated/xiui-defaults.rc")
 set_property(SOURCE "${XIUI_DEFAULTS_RESOURCE}" PROPERTY OBJECT_DEPENDS
@@ -62,7 +62,7 @@ function(pack_xiui_resource variable)
             set(id "${CMAKE_MATCH_1}")
             set(payload "${CMAKE_MATCH_2}")
             list(APPEND dependencies "${payload}")
-            if(payload MATCHES "\\.bgra$|/phoenix_mobs\\.bin$")
+            if(payload MATCHES "\\.bgra$|/(phoenix|lsb)_mobs\\.bin$")
                 get_filename_component(filename "${payload}" NAME)
                 list(APPEND byproducts "${CMAKE_BINARY_DIR}/generated/packed/${id}-${filename}.zlib")
             endif()

@@ -10,6 +10,18 @@ Regenerate from those TSVs:
 python scripts/assets/build-mob-data.py path/to/phoenix_mobs.tsv path/to/phoenix_mob_info.tsv assets/mobs/phoenix_mobs.bin
 ```
 
+## LandSandBoat snapshot (Retail)
+
+`lsb_mobs.bin` (resource 707) and `src/runtime/resources/lsb_spawn_data.hpp` serve the **Retail** combat rules; Horizon and Phoenix keep the Phoenix snapshot. They are built from [LandSandBoat](https://github.com/LandSandBoat/server) commit `fc22b012a485f4fe145a47ee8d79aabb054f2858` (November 22, 2026; see `lsb_mobs.meta`): 80,139 mobs across 248 zones, in the same layout. LandSandBoat is an emulator, so its values approximate retail rather than reproduce hidden live values; it does carry retail's re-levelled zones and entity IDs, which a 75-cap server does not (Gusgen Mines' server ID 17580185 is a level 87-89 Madfly here, a level 30-34 Wight in Phoenix's).
+
+The builder reads the YAML data directly instead of a running server: species, family and ecosystem attributes, then each template's and spawn's own; `sql/traits.sql` for the job traits mobs learn by level; and each mob script's `addImmunity` calls, additional effect and `phList` placeholders. What a script changes only at spawn time beyond those is not included. Placeholder and lottery relationships come from the zones' `slots`, as for Phoenix. LandSandBoat distributes this data under GPL-3.0-or-later.
+
+```powershell
+python scripts/assets/build-lsb-mob-data.py path/to/LandSandBoat <commit>
+```
+
+## Binary layout
+
 Binary layout: `XIM2`, record count, record stride and name-table byte count (little-endian 32-bit fields); sorted 84-byte records; deduplicated UTF-8 zero-terminated names. Damage adjustments and the physical, magic, ranged and breath damage-taken changes use `1 + value / 10000`; elemental absorbs are bits, and elemental/status resistance ranks and explicit immunities remain separate. Records also carry main/sub job, Regen/Refresh/Regain/Shadows/Counter traits and the additional effect, packed by the builder's fixed effect list. Family, exact live levels and respawn deadlines are unavailable and are not invented.
 
 The Target spawn display supplements the finalized records with the effective Phoenix spawn-slot relationships in [assets/phoenix](../phoenix/README.md). Multiple NM candidates, source chances and base cooldowns remain distinct from an observed personal respawn timer.

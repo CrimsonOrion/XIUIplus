@@ -3,6 +3,7 @@
 #include "native_target.hpp"
 #include "chat/chat_encoding.hpp"
 #include "combat/server_rules.hpp"
+#include "modules/mobinfo/mob_database.hpp"
 #include "input/keyboard_policy.hpp"
 #include "config/contributor_list.hpp"
 #include "config/option_layout.hpp"
@@ -3116,6 +3117,7 @@ namespace xiui
         if (this->hud_target_pressed_ && (this->mouse_input_.Buttons() & MK_LBUTTON) == 0)
         { this->hud_target_pressed_ = false; this->hud_target_module_ = nullptr; }
         this->combat_source_.SetRules(this->combat_settings_.Rules());
+        SetMobDataRules(this->combat_settings_.Rules());
         this->combat_source_.SetSongBonuses(this->combat_settings_.SongBonuses());
         this->combat_source_.Update(this->core_, now);
         this->UpdateTreasure(now);

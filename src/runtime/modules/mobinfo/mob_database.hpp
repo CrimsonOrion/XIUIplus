@@ -1,5 +1,7 @@
 #pragma once
 
+#include "combat/server_rules.hpp"
+
 #include <array>
 #include <cstdint>
 #include <string>
@@ -27,6 +29,9 @@ namespace xiui
     static_assert(sizeof(mob_record) == 84);
 
     inline constexpr const char* mob_data_source = "Phoenix 11c6ee5 / HeadsUp 161ad60 (2026-10-16)";
+    // Retail uses the LandSandBoat snapshot; Horizon and Phoenix keep the Phoenix (75 cap) snapshot.
+    auto SetMobDataRules(server_rules rules) -> void;
+    auto MobDataSource(void) -> const char*;
     auto MobById(uint32_t serverId) -> const mob_record*;
     auto MobForEntity(uint32_t serverId, uint16_t zone, bool monster) -> const mob_record*;
     auto MobDataName(const mob_record& mob) -> std::string_view;

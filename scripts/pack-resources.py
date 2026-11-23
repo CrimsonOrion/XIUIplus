@@ -24,7 +24,7 @@ def main():
         match = re.match(r'^(\s*(\d+)\s+RCDATA\s+)"([^"]+)"(.*)$', line)
         if match:
             source = Path(match[3])
-            if source.suffix.lower() == ".bgra" or source.name == "phoenix_mobs.bin":
+            if source.suffix.lower() == ".bgra" or source.name in ("phoenix_mobs.bin", "lsb_mobs.bin"):
                 raw = source.read_bytes()
                 compressed = b"XZIP" + struct.pack("<I", len(raw)) + zlib.compress(raw, 9)
                 original_bytes += len(raw)

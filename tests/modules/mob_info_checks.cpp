@@ -10,6 +10,7 @@ namespace xiui
     static auto Run(void) -> bool
     {
         const auto check = [](const bool value, const char* message) { if (!value) std::fprintf(stderr, "Mob Info: %s\n", message); return value; };
+        SetMobDataRules(server_rules::phoenix);
         const auto* mob = MobById(16781313);
         if (!check(mob != nullptr && mob->zone == 1 && MobDataName(*mob) == "Snipper" && MobLevel(*mob) == "Lv. 15-19" &&
             MobDetection(*mob) == "Sound", "pinned server-ID record resolves with its original fields")) return false;
@@ -25,6 +26,20 @@ namespace xiui
         if (!check(dalham != nullptr && dalham->absorbs == 0x20 && dalham->damage_taken[1] == -1250 && dalham->damage[0] == 2500 &&
             MobJobs(*dalham) == "WAR" && peerifool != nullptr && peerifool->traits == 16 && MobAddEffectName(*peerifool) == std::string_view{"Sleep"} &&
             MobAddEffectName(*mob) == nullptr, "absorbs, damage taken, traits and additional effects pack by server ID")) return false;
+        // Retail switches to the LandSandBoat snapshot, where Gusgen Mines' server ID 17580185 is a level 85+ Madfly
+        // (a Wight in Phoenix's); Leaping Lizzy's placeholder is known in both.
+        SetMobDataRules(server_rules::retail);
+        const auto* madfly = MobById(17580185);
+        const bool retailSource = std::string_view{MobDataSource()}.starts_with("LandSandBoat");
+        const bool retailMadfly = madfly != nullptr && MobDataName(*madfly) == "Madfly" && madfly->minimum_level >= 85;
+        const bool retailPlaceholder = MobIsPlaceholder(17215867);
+        SetMobDataRules(server_rules::horizon);
+        const auto* wight = MobById(17580185);
+        const bool phoenixData = wight != nullptr && MobDataName(*wight).starts_with("Wight") && std::string_view{MobDataSource()}.starts_with("Phoenix");
+        SetMobDataRules(server_rules::phoenix);
+        if (!check(retailSource, "Retail rules load the embedded LandSandBoat snapshot")) return false;
+        if (!check(retailMadfly && retailPlaceholder, "LandSandBoat records and placeholders resolve by server ID")) return false;
+        if (!check(phoenixData && MobById(16781313) == mob, "Horizon and Phoenix keep the Phoenix snapshot")) return false;
         mob_record sample{}; sample.immunity = 0x800; sample.minimum_level = sample.maximum_level = 75;
         if (!check(MobImmunities(sample) == "Light Sleep" && MobLevel(sample) == "Lv. 75", "light sleep immunity does not imply dark sleep immunity")) return false;
         sample.minimum_level = 0;

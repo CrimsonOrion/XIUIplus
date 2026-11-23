@@ -4,3 +4,4 @@
 704 RCDATA "@CMAKE_SOURCE_DIR@/assets/mobs/icons/physical.bgra"
 705 RCDATA "@CMAKE_SOURCE_DIR@/assets/mobs/icons/LICENSE.txt"
 706 RCDATA "@CMAKE_SOURCE_DIR@/assets/mobs/icons/detection.bgra"
+707 RCDATA "@CMAKE_SOURCE_DIR@/assets/mobs/lsb_mobs.bin"

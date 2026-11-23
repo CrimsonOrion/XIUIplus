@@ -1,10 +1,12 @@
 #include "mob_database.hpp"
 #include "resources/embedded_resource.hpp"
 #include "resources/phoenix_spawn_data.hpp"
+#include "resources/lsb_spawn_data.hpp"
 #include "modules/party/party_source.hpp"
 
 #include <Windows.h>
 #include <algorithm>
+#include <atomic>
 #include <cstring>
 #include <span>
 #include <map>
@@ -20,10 +22,10 @@ namespace xiui
             std::vector<uint8_t> storage{};
             std::span<const mob_record> records{};
             std::string_view names{};
-            database(void)
+            explicit database(const int resource)
             {
                 const auto module = reinterpret_cast<HMODULE>(&__ImageBase);
-                this->storage = resources::LoadEmbeddedResource(module, 701, 16 * 1024 * 1024);
+                this->storage = resources::LoadEmbeddedResource(module, resource, 16 * 1024 * 1024);
                 const auto size = this->storage.size();
                 const auto* bytes = this->storage.data();
                 if (size < 16 || std::memcmp(bytes, "XIM2", 4) != 0) return;
@@ -34,8 +36,22 @@ namespace xiui
                 this->names = {reinterpret_cast<const char*>(bytes + 16 + count * stride), names};
             }
         };
-        auto Data(void) -> const database& { static const database value; return value; }
+        auto PhoenixData(void) -> const database& { static const database value{701}; return value; }
+        auto LsbData(void) -> const database& { static const database value{707}; return value; }
+        std::atomic<server_rules> active_rules{server_rules::phoenix};
+
+        // The LandSandBoat snapshot serves Retail; anything else, or a build without it, uses Phoenix's.
+        auto UsesLsb(void) -> bool { return active_rules.load() == server_rules::retail && !LsbData().records.empty(); }
+        auto Data(void) -> const database& { return UsesLsb() ? LsbData() : PhoenixData(); }
+        auto SpawnRelations(void) -> std::span<const resources::phoenix_spawn_relation>
+        {
+            if (UsesLsb()) return resources::lsb_spawn_relations;
+            return resources::phoenix_spawn_relations;
+        }
     }
+
+    auto SetMobDataRules(const server_rules rules) -> void { active_rules.store(rules); }
+    auto MobDataSource(void) -> const char* { return UsesLsb() ? resources::lsb_mob_data_source : mob_data_source; }
 
     auto MobById(const uint32_t serverId) -> const mob_record*
     {
@@ -47,7 +63,7 @@ namespace xiui
 
     auto MobIsPlaceholder(const uint32_t serverId) -> bool
     {
-        const auto& rows = resources::phoenix_spawn_relations;
+        const auto rows = SpawnRelations();
         auto row = std::lower_bound(rows.begin(), rows.end(), serverId, [](const auto& entry, uint32_t id) { return entry.member < id; });
         for (; row != rows.end() && row->member == serverId; ++row) if (row->placeholder) return true;
         return false;
@@ -56,7 +72,7 @@ namespace xiui
     auto MobSpawnHints(const uint32_t serverId) -> std::vector<std::string>
     {
         std::map<std::string, std::pair<uint32_t, uint32_t>> groups;
-        const auto& rows = resources::phoenix_spawn_relations;
+        const auto rows = SpawnRelations();
         auto row = std::lower_bound(rows.begin(), rows.end(), serverId, [](const auto& entry, uint32_t id) { return entry.member < id; });
         for (; row != rows.end() && row->member == serverId; ++row)
         {
