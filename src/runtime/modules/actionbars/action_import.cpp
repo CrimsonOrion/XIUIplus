@@ -32,7 +32,9 @@ namespace
         const auto id = Number(Text(data, "customIconId"));
         if (id && type != "custom") return (type == "item" ? "item:" : type == "spell" ? "spell:" : "ability:") + std::to_string(id);
         for (const auto key : {"icon", "customIconPath", "Image"})
-            if (auto value = Text(data, key); !value.empty()) return value;
+            if (auto value = Text(data, key); !value.empty())
+                // XIUI custom icon paths are relative to its custom icon folders; keep them relative to the XIUI+ icons folder.
+                return type == "custom" && value.find(':') == std::string::npos ? "custom:" + value : value;
         return {};
     }
     auto Binding(const literal& data, xiui::action_import_preview& preview) -> xiui::action_slot
@@ -67,6 +69,13 @@ namespace
             for (const auto& entry : ordered) action.lines.emplace_back(entry.second);
         }
         if (action.lines.empty()) action.lines = Lines(Text(data, "macroText"));
+        // XIUI also writes a multi-line macro's text to "action"; the lines carry it, so keep a one-line name.
+        if (action.name.find_first_of("\r\n") != std::string::npos)
+        {
+            auto text = Lines(action.name);
+            action.name = !action.label.empty() ? action.label : text.empty() ? std::string{} : text.front();
+            if (action.lines.empty()) action.lines = std::move(text);
+        }
         if (!action.lines.empty()) action.kind = xiui::action_kind::macro;
         if ((action.kind == xiui::action_kind::macro || action.kind == xiui::action_kind::command) && action.lines.empty() && !action.name.empty()) action.lines = Lines(action.name);
         if (action.kind == xiui::action_kind::native_macro)
@@ -119,6 +128,34 @@ namespace
             if (!Address(key, surface, bar, slot)) { if (Find(binding, "ActionType") != nullptr) ++preview.unsupported; continue; }
             Put(palette, surface, bar, slot, Binding(binding, preview), preview);
         }
+    }
+    // XIUI before 1.8.4 stored pet layouts as "job:subjob:avatar:ifrit", "job:subjob:spirit:firespirit",
+    // "job:subjob:wyvern", "job:subjob:automaton" or "job:subjob:charm". Returns the in-game pet name
+    // that pet layouts use now, or nothing for every other key (shared jug layouts have no single pet).
+    auto LegacyPetName(const std::string& storageKey) -> std::string
+    {
+        const auto first = storageKey.find(':'); if (first == std::string::npos) return {};
+        const auto second = storageKey.find(':', first + 1); if (second == std::string::npos) return {};
+        if (Number(storageKey.substr(0, first), 255) > 22 || Number(storageKey.substr(first + 1, second - first - 1), 255) > 22) return {};
+        const auto pet = Lower(storageKey.substr(second + 1));
+        constexpr std::pair<std::string_view, std::string_view> pets[]{
+            {"wyvern", "Wyvern"}, {"automaton", "Automaton"}, {"charm", "Charmed"},
+            {"avatar:carbuncle", "Carbuncle"}, {"avatar:ifrit", "Ifrit"}, {"avatar:shiva", "Shiva"}, {"avatar:garuda", "Garuda"},
+            {"avatar:titan", "Titan"}, {"avatar:ramuh", "Ramuh"}, {"avatar:leviathan", "Leviathan"}, {"avatar:fenrir", "Fenrir"},
+            {"avatar:diabolos", "Diabolos"}, {"avatar:atomos", "Atomos"}, {"avatar:odin", "Odin"}, {"avatar:alexander", "Alexander"},
+            {"avatar:caitsith", "Cait Sith"}, {"avatar:siren", "Siren"},
+            {"spirit:firespirit", "Fire Spirit"}, {"spirit:icespirit", "Ice Spirit"}, {"spirit:airspirit", "Air Spirit"},
+            {"spirit:earthspirit", "Earth Spirit"}, {"spirit:thunderspirit", "Thunder Spirit"}, {"spirit:waterspirit", "Water Spirit"},
+            {"spirit:lightspirit", "Light Spirit"}, {"spirit:darkspirit", "Dark Spirit"}};
+        for (const auto& [key, name] : pets) if (pet == key) return std::string{name};
+        return {};
+    }
+    auto FilledSlots(const xiui::action_layout& layout) -> size_t
+    {
+        size_t count{};
+        for (const auto& bar : layout.hotbar) for (const auto& slot : bar) if (!slot.Empty()) ++count;
+        for (const auto& bank : layout.crossbar) for (const auto& slot : bank) if (!slot.Empty()) ++count;
+        return count;
     }
 }
 
@@ -283,6 +320,18 @@ namespace xiui
                         else { petLayouts.emplace_back(it->first.substr(2), std::move(it->second)); it = grouped.erase(it); }
                     }
                     else ++it;
+                }
+                // XIUI 1.8.4 copied old pet layouts to pet-name keys and stopped reading the old ones, so an
+                // old key only counts when its pet has no current layout; later copies (other subjobs) are dropped.
+                for (auto it = grouped.begin(); it != grouped.end();)
+                {
+                    auto petName = LegacyPetName(it->first.substr(2));
+                    if (petName.empty()) { ++it; continue; }
+                    const auto surfaces = it->second.surfaces;
+                    const bool known = std::any_of(petLayouts.begin(), petLayouts.end(), [&](const auto& layout) { return layout.first == petName && layout.second.surfaces == surfaces; });
+                    if (known) preview.actions -= std::min(preview.actions, FilledSlots(it->second.actions));
+                    else petLayouts.emplace_back(std::move(petName), std::move(it->second));
+                    it = grouped.erase(it);
                 }
                 for (auto& [petName, petPalette] : petLayouts)
                 {

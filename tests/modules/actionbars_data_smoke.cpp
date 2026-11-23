@@ -291,6 +291,41 @@ return T{
  hotbarBar1 = {slotActions={['15:0:palette:Default']={ [1]={actionType='ma',action='Ifrit',target='me'} }, Ifrit={ [1]={actionType='pet',action='Assault',target='t'} }}},
 })lua");
         Check(petImport.Valid() && petImport.palettes.size() == 1 && petImport.palettes[0].pets.size() == 1 && petImport.palettes[0].pets[0].pet == "Ifrit", "Lua pet storage becomes an automatic variant of the matching job palette");
+        const auto legacyPets = PreviewActionImport(R"lua(return {
+ hotbarBar1 = {slotActions={['15:0:palette:Default']={ [1]={actionType='ma',action='Ifrit',target='me'} },
+  ['15:3:avatar:caitsith']={ [1]={actionType='pet',action='Assault',target='t'} }, ['15:4:avatar:caitsith']={ [1]={actionType='pet',action='Retreat',target='me'} },
+  ['15:3:spirit:firespirit']={ [2]={actionType='pet',action='Assault',target='t'} }}},
+})lua");
+        const auto legacyPet = [&](std::string_view name) -> const action_pet_layout* {
+            if (legacyPets.palettes.size() != 1) return nullptr;
+            for (const auto& pet : legacyPets.palettes[0].pets) if (pet.pet == name) return &pet;
+            return nullptr; };
+        Check(legacyPets.Valid() && legacyPets.palettes.size() == 1 && legacyPets.palettes[0].pets.size() == 2 && legacyPet("Cait Sith") != nullptr && legacyPet("Fire Spirit") != nullptr &&
+            legacyPet("Cait Sith")->actions.hotbar[0][0].name == "Assault" && legacyPets.actions == 3,
+            "pre-1.8.4 job:subjob:avatar/spirit keys become pet variants named like the game; later subjob copies are dropped");
+        const auto mixedPets = PreviewActionImport(R"lua(return {
+ hotbarBar1 = {slotActions={['15:0:palette:Default']={ [1]={actionType='ma',action='Ifrit',target='me'} }, Ifrit={ [1]={actionType='pet',action='Assault',target='t'} },
+  ['15:3:avatar:ifrit']={ [1]={actionType='pet',action='Retreat',target='me'} }}},
+})lua");
+        Check(mixedPets.Valid() && mixedPets.palettes.size() == 1 && mixedPets.palettes[0].pets.size() == 1 && mixedPets.palettes[0].pets[0].actions.hotbar[0][0].name == "Assault" && mixedPets.actions == 2,
+            "a current pet-name layout wins over the stale pre-1.8.4 copy XIUI no longer reads");
+        const auto multiline = PreviewActionImport(R"lua(return {
+ hotbarBar1 = {slotActions={['3:0:palette:Default']={ [10]={actionType='macro',displayName='Trade Macro',action="/targetnpc\
+/wait 1\
+/item \"Millioncorn\" <t>",macroText="/targetnpc\
+/wait 1\
+/item \"Millioncorn\" <t>"}, [11]={actionType='command',action='/echo one\n/echo two'} }}},
+})lua");
+        const auto& tradeSlot = multiline.palettes.empty() ? action_slot{} : multiline.palettes[0].actions.hotbar[0][9];
+        Check(multiline.Valid() && multiline.unsupported == 0 && multiline.palettes.size() == 1 && tradeSlot.lines.size() == 3 && tradeSlot.lines[2] == "/item \"Millioncorn\" <t>" &&
+            tradeSlot.name == "Trade Macro" && multiline.palettes[0].actions.hotbar[0][10].lines.size() == 2 && multiline.palettes[0].actions.hotbar[0][10].name == "/echo one",
+            "multi-line macro text that XIUI also writes to action becomes the macro lines with a one-line name");
+        const auto customIcons = PreviewActionImport(R"lua(return {
+ hotbarBar1 = {slotActions={['15:0:palette:Default']={ [1]={actionType='pet',action='Assault',target='t',customIconType='custom',customIconPath='submodules\\xiui-icons\\SMN\\Shiva\\assault.png'},
+  [2]={actionType='ma',action='Fire',target='t',customIconType='spell',customIconId=144} }}},
+})lua");
+        Check(customIcons.Valid() && customIcons.palettes.size() == 1 && customIcons.palettes[0].actions.hotbar[0][0].icon == "custom:submodules\\xiui-icons\\SMN\\Shiva\\assault.png" &&
+            customIcons.palettes[0].actions.hotbar[0][1].icon == "spell:144", "XIUI custom icon paths become custom icon keys relative to the XIUI+ icons folder");
     }
     auto MigrationData(void) -> void
     {
