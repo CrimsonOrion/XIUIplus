@@ -484,7 +484,9 @@ namespace xiui
                 controller.manager_ = reinterpret_cast<uintptr_t>(manager.data()); controller.state_.menu_available = true;
                 controller.reposition_ = reinterpret_cast<uintptr_t>(&Position);
                 native_menu_layout placement{}; placement.viewport_width = 1920; placement.viewport_height = 1080;
-                const auto window = native_hud_window_count + index;
+                // The main menu's second page draws as socialme and must follow the Main Menu placement, not its own.
+                const bool mainMenuPage = std::string_view{native_menu_windows[index].resource} == "socialme";
+                const auto window = native_hud_window_count + (mainMenuPage ? NativeMenuWindowIndex("menuwind") : index);
                 const bool hidden = (index % 2) != 0;
                 placement.windows[window] = {true, hidden, 500, 300};
                 controller.Update(placement);

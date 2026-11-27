@@ -279,8 +279,10 @@ namespace xiui
         if (std::string_view{name.data(), 8} != "menu    ") return native_window_count;
         for (size_t index = 0; index < this->hud_slots_.size(); ++index)
             if (native_hud_options[index].resource != nullptr && std::string_view{name.data() + 8, 8} == native_hud_options[index].resource) return index;
-        const std::string_view id{name.data() + 8, 8};
+        std::string_view id{name.data() + 8, 8};
         if (id == "inline  ") return static_cast<size_t>(native_hud_element::chat1);
+        // The minus key's second page (Missions through Log Out) replaces the first in place, so it shares the Main Menu placement.
+        if (id == "socialme") id = "menuwind";
         if (id == "evitem  " && this->currency_draw_ != 0)
         {
             uintptr_t table{}, draw{}; uint8_t page{};
