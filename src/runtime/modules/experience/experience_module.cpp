@@ -170,6 +170,29 @@ namespace xiui
         return true;
     }
 
+    auto experience_module::Contains(const float x, const float y) const -> bool
+    {
+        const auto& bounds = this->state_.bounds;
+        const auto lx = this->state_.transform.InverseX(x), ly = this->state_.transform.InverseY(y);
+        return this->state_.enabled && bounds.width > 0 && bounds.height > 0 &&
+            lx >= bounds.x && ly >= bounds.y && lx < bounds.x + bounds.width && ly < bounds.y + bounds.height;
+    }
+
+    auto experience_module::CycleMode(void) -> void
+    {
+        // Same order as the mode option: Auto, EXP, Limit, Capacity, Exemplar. Auto always qualifies, so
+        // the loop ends there at the latest.
+        constexpr int mode_count = 5;
+        auto mode = this->settings_.mode;
+        for (int step = 0; step < mode_count; ++step)
+        {
+            mode = (mode + 1) % mode_count;
+            if (mode == 0 || SelectProgression(this->input_, static_cast<progression_mode>(mode)).available) break;
+        }
+        this->settings_.mode = mode;
+        this->OnOptionChanged(mode_option);
+    }
+
     auto experience_module::ReadoutWidth(const experience_readout_text& readout, const float measured, const float scale) -> float
     {
         const auto index = static_cast<size_t>(readout.id);

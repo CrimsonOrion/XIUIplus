@@ -659,6 +659,17 @@ namespace xiui
             if (!this->editing_ && this->controller_surface_ != controller_surface::chat && this->controller_surface_ != controller_surface::chat2)
                 this->ReleaseControllerFocus();
         }
+        // Left click on the EXP bar (not while editing the layout, where it drags): next display mode.
+        if (message == WM_LBUTTONUP && this->experience_pointer_down_)
+        { this->experience_pointer_down_ = false; return owned("experience"); }
+        if (!this->editing_ && !blocked && (message == WM_LBUTTONDOWN || message == WM_LBUTTONDBLCLK) &&
+            this->ContextVisible(this->experience_) && this->experience_.Contains(static_cast<float>(cursor.x), static_cast<float>(cursor.y)))
+        {
+            this->experience_.CycleMode();
+            this->SaveSettingsSoon();
+            this->experience_pointer_down_ = true;
+            return owned("experience");
+        }
         if (this->ContextVisible(this->ready_check_)) this->ready_check_.SetHover(static_cast<float>(cursor.x), static_cast<float>(cursor.y));
         if (!this->editing_ && this->ContextVisible(this->ready_check_) && !this->chat_.SharedHistoryExpanded() && !this->chat_.ChannelPickerOpen() && (this->ready_check_.PointerDown() || (!blocked && this->ready_check_.Contains(static_cast<float>(cursor.x), static_cast<float>(cursor.y)))))
         {

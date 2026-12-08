@@ -74,6 +74,10 @@ namespace xiui
         auto Update(IAshitaCore* core, uint64_t now) -> void;
         auto HandlePacket(IAshitaCore* core, uint16_t id, std::span<const uint8_t> data, uint64_t now, const combat_action_packet* decoded = nullptr) -> void;
         auto HandleCommand(IAshitaCore* core, std::string_view command) -> bool;
+        // Left click on the bar: whether a screen point is over it, and the next display mode
+        // (Auto, EXP, Limit, Capacity, Exemplar), skipping modes that show nothing for this character.
+        auto Contains(float x, float y) const -> bool;
+        auto CycleMode(void) -> void;
         auto NeedsSave(uint64_t now) -> bool;
         auto Progression(void) const -> const progression_state& { return this->progression_; }
         auto Utc(void) const -> uint32_t { return this->source_.Utc(); }

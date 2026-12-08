@@ -357,6 +357,7 @@ namespace xiui
         controller_status controller_status_{};
         uint32_t controller_input_revision_{};
         bool controller_presented_{}, controller_pointer_down_{};
+        bool experience_pointer_down_{}; // a left click on the EXP bar is in progress (its button-up is ours too)
         bool keyboard_window_focus_{};
         bool controller_status_details_{};
         size_t controller_picker_index_{}, controller_party_group_{}, controller_equipment_slot_{}, controller_ready_button_{};
