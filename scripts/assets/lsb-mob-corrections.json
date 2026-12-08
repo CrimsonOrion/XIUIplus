@@ -1,0 +1,7 @@
+{
+  "_comment": "Retail behavior that differs from LandSandBoat: zone id -> mob name -> aggressive / links / true_detection.",
+  "262": {
+    "Perfidious Crab": { "aggressive": false },
+    "Bellicose Tarichuk": { "aggressive": true }
+  }
+}

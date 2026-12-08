@@ -364,7 +364,7 @@ namespace xiui
         view.distance = std::sqrt(std::max(0.0f, entities->GetDistance(index)));
         const auto entityState = ReadEntityNameState(*group, *entities, index);
         view.color = entityState.color; view.kind = entityState.kind;
-        view.mob = MobForEntity(id, static_cast<uint16_t>(group->GetMemberZone(0)), IsMonster(view.kind));
+        view.mob = MobForEntity(id, static_cast<uint16_t>(group->GetMemberZone(0)), IsMonster(view.kind), view.name);
         view.health = this->ShowsHealth(entities->GetSpawnFlags(index));
         view.status_count = 0;
         const auto* actor = combat.Find(id);

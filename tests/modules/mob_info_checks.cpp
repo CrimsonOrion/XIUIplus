@@ -33,12 +33,25 @@ namespace xiui
         const bool retailSource = std::string_view{MobDataSource()}.starts_with("LandSandBoat");
         const bool retailMadfly = madfly != nullptr && MobDataName(*madfly) == "Madfly" && madfly->minimum_level >= 85;
         const bool retailPlaceholder = MobIsPlaceholder(17215867);
+        // Foret de Hennetiel: retail's Zoldeff Jagil sits in the slot the snapshot gives a Skinsipper Chigoe, and
+        // the corrections make Perfidious Crab passive and Bellicose Tarichuk aggressive.
+        const auto* slot = MobForEntity(17850691, 262, true);
+        const auto* jagil = MobForEntity(17850691, 262, true, "Zoldeff Jagil");
+        const auto* unnamed = MobForEntity(17850691, 262, true, "No Such Mob");
+        const bool retailNames = slot != nullptr && MobDataName(*slot) == "Skinsipper Chigoe" && jagil != nullptr &&
+            MobDataName(*jagil) == "Zoldeff Jagil" && (jagil->flags & 64) == 0 && unnamed == slot &&
+            MobForEntity(17850691, 262, true, "Skinsipper Chigoe") == slot;
+        const auto* crab = MobForEntity(17850409, 262, true, "Perfidious Crab");
+        const auto* eft = MobForEntity(17850419, 262, true, "Bellicose Tarichuk");
+        const bool retailCorrections = crab != nullptr && (crab->flags & 1) == 0 && eft != nullptr && (eft->flags & 1) != 0;
         SetMobDataRules(server_rules::horizon);
         const auto* wight = MobById(17580185);
         const bool phoenixData = wight != nullptr && MobDataName(*wight).starts_with("Wight") && std::string_view{MobDataSource()}.starts_with("Phoenix");
         SetMobDataRules(server_rules::phoenix);
         if (!check(retailSource, "Retail rules load the embedded LandSandBoat snapshot")) return false;
         if (!check(retailMadfly && retailPlaceholder, "LandSandBoat records and placeholders resolve by server ID")) return false;
+        if (!check(retailNames, "a slot holding another mob's record gives way to the nearest record with the entity's name")) return false;
+        if (!check(retailCorrections, "retail corrections change the recorded aggression")) return false;
         if (!check(phoenixData && MobById(16781313) == mob, "Horizon and Phoenix keep the Phoenix snapshot")) return false;
         mob_record sample{}; sample.immunity = 0x800; sample.minimum_level = sample.maximum_level = 75;
         if (!check(MobImmunities(sample) == "Light Sleep" && MobLevel(sample) == "Lv. 75", "light sleep immunity does not imply dark sleep immunity")) return false;

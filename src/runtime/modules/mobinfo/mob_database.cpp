@@ -92,10 +92,24 @@ namespace xiui
         return result;
     }
 
-    auto MobForEntity(const uint32_t serverId, const uint16_t zone, const bool monster) -> const mob_record*
+    auto MobForEntity(const uint32_t serverId, const uint16_t zone, const bool monster, const std::string_view name) -> const mob_record*
     {
         const auto* mob = monster && zone != 0 ? MobById(serverId) : nullptr;
-        return mob != nullptr && mob->zone == zone ? mob : nullptr;
+        if (mob != nullptr && mob->zone != zone) mob = nullptr;
+        if (!monster || zone == 0 || name.empty() || (mob != nullptr && MobDataName(*mob) == name)) return mob;
+        // A zone's spawns share the ID's upper bits; take the same-named record closest to this slot.
+        const auto records = Data().records;
+        const auto first = serverId & ~uint32_t{0xFFF};
+        auto row = std::lower_bound(records.begin(), records.end(), first,
+            [](const mob_record& entry, const uint32_t id) { return entry.id < id; });
+        const mob_record* nearest = nullptr;
+        for (; row != records.end() && row->id - first <= 0xFFF; ++row)
+        {
+            if (row->zone != zone || MobDataName(*row) != name) continue;
+            const auto distance = row->id > serverId ? row->id - serverId : serverId - row->id;
+            if (nearest == nullptr || distance < (nearest->id > serverId ? nearest->id - serverId : serverId - nearest->id)) nearest = &*row;
+        }
+        return nearest != nullptr ? nearest : mob;
     }
 
     auto MobDataName(const mob_record& mob) -> std::string_view

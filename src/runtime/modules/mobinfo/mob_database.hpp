@@ -33,7 +33,9 @@ namespace xiui
     auto SetMobDataRules(server_rules rules) -> void;
     auto MobDataSource(void) -> const char*;
     auto MobById(uint32_t serverId) -> const mob_record*;
-    auto MobForEntity(uint32_t serverId, uint16_t zone, bool monster) -> const mob_record*;
+    // The client's spawn slots can be offset from the snapshot's, which leaves another mob's record under this ID.
+    // Given the entity's name, a record for a different mob gives way to the nearest one in the zone with that name.
+    auto MobForEntity(uint32_t serverId, uint16_t zone, bool monster, std::string_view name = {}) -> const mob_record*;
     auto MobDataName(const mob_record& mob) -> std::string_view;
     auto MobLevel(const mob_record& mob) -> std::string;
     auto MobJobs(const mob_record& mob) -> std::string;

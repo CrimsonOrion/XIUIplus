@@ -9,9 +9,13 @@ Reads a LandSandBoat checkout (data/ecosystems.yaml, data/enums/*.yaml and data/
 
 Values come from the static YAML data (species, family and ecosystem attributes, then the template's and the spawn's
 own), not from a running server, so anything a mob script sets at spawn is not included.
+
+lsb-mob-corrections.json holds what retail does differently: zone id -> mob name -> behaviors to overwrite
+(aggressive, links, true_detection). `--patch` applies it to the existing lsb_mobs.bin without a checkout.
 """
 
 import argparse
+import json
 import re
 import struct
 from datetime import date
@@ -25,6 +29,7 @@ except ImportError:
     sys.exit("PyYAML is required: python -m pip install pyyaml")
 
 ROOT = Path(__file__).resolve().parents[2]
+CORRECTIONS = Path(__file__).with_name("lsb-mob-corrections.json")
 LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 RECORD = struct.Struct('<5I2Hh12h4h8b10b8B')  # build-mob-data.py's mob_record layout
 ELEMENTS = ['fire', 'ice', 'wind', 'earth', 'thunder', 'water', 'light', 'dark']
@@ -37,6 +42,8 @@ STATUS_RANKS = ['paralyze', 'bind', 'silence', 'slow', 'poison', 'light_sleep', 
 # HeadsUp gen_mobdata.py MobFlag and Trait.
 AGGRESSIVE, ALWAYS_AGGRO, NO_AGGRO, NOTORIOUS, CHARMABLE, LINK, TRUE_DETECTION, FOLLOWS = 1, 2, 4, 8, 16, 32, 64, 128
 REGEN, REFRESH, REGAIN, SHADOWS, COUNTER = 1, 2, 4, 8, 16
+CORRECTION_FLAGS = {'aggressive': AGGRESSIVE, 'links': LINK, 'true_detection': TRUE_DETECTION}
+FLAGS_OFFSET = 78  # mob_record's flags byte
 # build-mob-data.py's ADD_EFFECTS, stored as index + 1 (0 is none).
 ADD_EFFECTS = ['Unknown', 'Fire Damage', 'Ice Damage', 'Wind Damage', 'Earth Damage', 'Thunder Damage', 'Water Damage',
     'Light Damage', 'Dark Damage', 'HP Drain', 'MP Drain', 'TP Drain', 'Poison', 'Paralysis', 'Blindness', 'Silence',
@@ -148,7 +155,53 @@ def damage_taken(mods, magic_all):
     return [clamp((value - 1) * PER_TEN_THOUSAND, -32768, 32767) for value in (physical, magic, ranged, breath)]
 
 
-def record(spawn_id, zone_id, name_offset, template, spawn, species, enums, placeholder_of, script_facts):
+def load_corrections():
+    if not CORRECTIONS.exists():
+        return {}
+    return {zone: mobs for zone, mobs in json.loads(CORRECTIONS.read_text(encoding="utf-8")).items() if isinstance(mobs, dict)}
+
+
+def corrected_flags(flags, correction):
+    for key, value in correction.items():
+        if key not in CORRECTION_FLAGS:
+            sys.exit(f"{CORRECTIONS.name}: unknown behavior '{key}'")
+        flags = flags | CORRECTION_FLAGS[key] if value else flags & ~CORRECTION_FLAGS[key]
+    return flags
+
+
+def patch(corrections):
+    """Apply the corrections to the lsb_mobs.bin already in the tree."""
+    path = ROOT / "assets/mobs/lsb_mobs.bin"
+    data = bytearray(path.read_bytes())
+    magic, count, stride, name_bytes = struct.unpack_from('<4s3I', data)
+    if magic != b'XIM2' or stride != RECORD.size or 16 + count * stride + name_bytes != len(data):
+        sys.exit("lsb_mobs.bin does not match mob_record")
+    names = bytes(data[16 + count * stride:])
+    changed, matched = 0, set()
+    for index in range(count):
+        offset = 16 + index * stride
+        fields = RECORD.unpack_from(data, offset)
+        name_offset, zone_id = fields[1], fields[5]
+        zone = corrections.get(str(zone_id))
+        if not zone:
+            continue
+        name = names[name_offset:names.index(b"\0", name_offset)].decode("utf-8")
+        if name not in zone:
+            continue
+        matched.add((str(zone_id), name))
+        flags = corrected_flags(data[offset + FLAGS_OFFSET], zone[name])
+        if flags != data[offset + FLAGS_OFFSET]:
+            data[offset + FLAGS_OFFSET] = flags
+            changed += 1
+    for zone_id, mobs in corrections.items():
+        for name in mobs:
+            if (zone_id, name) not in matched:
+                sys.exit(f"{CORRECTIONS.name}: no '{name}' in zone {zone_id}")
+    path.write_bytes(data)
+    print(f"Corrections: {changed} records changed for {len(matched)} mobs")
+
+
+def record(spawn_id, zone_id, name_offset, template, spawn, species, enums, placeholder_of, script_facts, correction):
     attributes = merge(species[template["species"]], template.get("attributes"))
     attributes = merge(attributes, spawn.get("attributes"))
     behaviors = attributes.get("behaviors") or {}
@@ -181,6 +234,7 @@ def record(spawn_id, zone_id, name_offset, template, spawn, species, enums, plac
         flags |= TRUE_DETECTION
     if "follow" in (template.get("roam") or []):
         flags |= FOLLOWS
+    flags = corrected_flags(flags, correction)
 
     physical = resists.get("dmg_physical") or {}
     sdt = [physical.get(key, 0) + mods.get(mod, 0) for key, mod in PHYSICAL]
@@ -313,6 +367,7 @@ def build(source, commit):
     enums = {name: read_yaml(source / f"data/enums/{name}.yaml")["values"]
              for name in ("zone", "job", "detects", "immunity")}
     enums["job_traits"] = load_job_traits(source)
+    corrections = load_corrections()
     rows, edges, zones, script_links = {}, set(), 0, [0]
     scripts = Scripts(source, enums["immunity"])
     names, offsets = bytearray(), {}
@@ -351,7 +406,8 @@ def build(source, commit):
                 names.extend(name.encode("utf-8") + b"\0")
             rows[int(spawn_id)] = record(int(spawn_id), zone_id, offsets[name], templates[template_key], spawn,
                                          species, enums, placeholder_of.get(int(spawn_id), 0),
-                                         scripts.facts_for(enum_name, spawn.get("script") or template_key))
+                                         scripts.facts_for(enum_name, spawn.get("script") or template_key),
+                                         corrections.get(str(zone_id), {}).get(name, {}))
 
     data = b"".join(rows[key] for key in sorted(rows))
     count = len(rows)
@@ -372,12 +428,18 @@ def build(source, commit):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("source", type=Path, help="LandSandBoat checkout (needs data/)")
-    parser.add_argument("commit", help="the checkout's commit hash, recorded in the outputs")
+    parser.add_argument("source", type=Path, nargs="?", help="LandSandBoat checkout (needs data/)")
+    parser.add_argument("commit", nargs="?", help="the checkout's commit hash, recorded in the outputs")
+    parser.add_argument("--patch", action="store_true", help="apply lsb-mob-corrections.json to the existing lsb_mobs.bin")
     arguments = parser.parse_args()
     if RECORD.size != 84:
         sys.exit("record layout does not match mob_record")
-    build(arguments.source, arguments.commit)
+    if arguments.patch:
+        patch(load_corrections())
+    elif arguments.source is None or arguments.commit is None:
+        parser.error("give the LandSandBoat checkout and its commit, or --patch")
+    else:
+        build(arguments.source, arguments.commit)
 
 
 if __name__ == "__main__":
