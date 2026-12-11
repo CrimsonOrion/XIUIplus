@@ -2818,6 +2818,10 @@ namespace xiui
             const auto mixed = std::string{"\x1E\x85"} + native + " \x82\xB1\x82\xF1 " + token + "\xEF\x27ok\xEF\x28";
             Check(FromGameText(mixed) == std::string{"\x1E\x85"} + accents + " こん " + token + std::string{chat_cap_open} + "ok" + std::string{chat_cap_close},
                 "accent decoding preserves Japanese, color operands, raw tokens and auto-translate caps");
+            const auto elements = FromGameText("\xEF\x1F" "a" "\xEF\x24" "\xEF\x26" "\xEF\x27" "b" "\xEF\x28");
+            Check(elements == ChatGlyph(2) + "a" + ChatGlyph(7) + ChatGlyph(9) + std::string{chat_cap_open} + "b" + std::string{chat_cap_close} &&
+                PlainChatText(elements) == "FireaWaterDark{b}",
+                "the gaiji element symbols decode to their own glyphs beside the auto-translate caps");
             Check(ToGameText(accents + " こん " + token, encoded) && encoded == native + " \x82\xB1\x82\xF1 " + token,
                 "outbound accents coexist with Japanese and opaque auto-translate bytes");
             Check(ToGameText("é±×÷", encoded) && encoded == "\x85\xC8\x81\x7D\x81\x7E\x81\x80",

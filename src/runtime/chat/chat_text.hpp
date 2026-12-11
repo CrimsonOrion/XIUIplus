@@ -10,6 +10,16 @@ namespace xiui
 {
     namespace chat_text_detail
     {
+        // Element symbols are square icons a little under the line height.
+        inline auto GlyphWidth(const int glyph, const float scale) -> float { return (glyph >= chat_first_element_glyph ? 15.0f : 8.0f) * scale; }
+
+        inline auto HasGlyph(const std::string_view text) -> bool
+        {
+            for (size_t at = text.find("\xEE\x80"); at != std::string_view::npos; at = text.find("\xEE\x80", at + 1))
+                if (ChatCapAt(text, at) >= 0) return true;
+            return false;
+        }
+
         template<typename Visitor>
         auto Runs(const std::string_view text, Visitor&& visitor) -> void
         {
@@ -31,6 +41,7 @@ namespace xiui
         std::string result;
         chat_text_detail::Runs(text, [&result](const auto run, const int cap) {
             if (cap < 0) result += run;
+            else if (cap >= chat_first_element_glyph) result += chat_element_names[cap - chat_first_element_glyph];
             else result += cap == 0 ? '{' : '}';
         });
         return result;
@@ -42,7 +53,7 @@ namespace xiui
         bool first = true;
         chat_text_detail::Runs(text, [&](const auto run, const int cap) {
             if (!first) width += style.letter_spacing * ui::TextPixelScale(style.scale);
-            width += cap >= 0 ? 8 * style.scale : design.MeasureText(std::string{run}.c_str(), style);
+            width += cap >= 0 ? chat_text_detail::GlyphWidth(cap, style.scale) : design.MeasureText(std::string{run}.c_str(), style);
             first = false;
         });
         return width;
@@ -51,7 +62,7 @@ namespace xiui
     inline auto DrawChatText(const module_render_context& context, const std::string_view text, const ui::rect& bounds, const module_text_profile& profile) -> void
     {
         if (!profile.visible) return;
-        if (text.find(chat_cap_open) == std::string_view::npos && text.find(chat_cap_close) == std::string_view::npos)
+        if (!chat_text_detail::HasGlyph(text))
         { context.DrawText(std::string{text}.c_str(), bounds, bounds, profile); return; }
         auto box = bounds;
         auto draw = profile;
@@ -71,7 +82,20 @@ namespace xiui
         chat_text_detail::Runs(text, [&](const auto run, const int cap) {
             if (!first) x += draw.style.letter_spacing * ui::TextPixelScale(scale);
             const float available = std::max(0.0f, box.x + box.width - x);
-            if (cap >= 0)
+            if (cap >= chat_first_element_glyph)
+            {
+                const float size = 14 * scale;
+                const float opacity = static_cast<float>(draw.style.top_color >> 24) / 255;
+                auto* assets = context.NativeAssets();
+                if (available >= size && (assets == nullptr || !assets->DrawElementGlyph(context.Design(), cap - chat_first_element_glyph,
+                    {x, box.y + std::max(0.0f, (box.height - size) * 0.5f), size, size}, opacity)))
+                {
+                    const auto name = std::string{chat_element_names[cap - chat_first_element_glyph]}.substr(0, 1);
+                    const ui::rect fallback{x, box.y, available, box.height}; context.DrawText(name.c_str(), fallback, fallback, draw);
+                }
+                x += chat_text_detail::GlyphWidth(cap, scale);
+            }
+            else if (cap >= 0)
             {
                 if (available >= 8 * scale)
                 {

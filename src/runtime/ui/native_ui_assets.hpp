@@ -26,6 +26,8 @@ namespace xiui::ui
         auto ControlPalette(void) const -> std::optional<std::array<D3DCOLOR, 2>>;
         auto MeterSkin(void) const -> const std::optional<meter_skin>& { return this->meter_skin_; }
         auto DrawAutoTranslateCap(const design_system& design, bool closing, float x, float y, float scale, float opacity) const -> bool;
+        // element: 0-7 in the gaiji font's order (Fire, Ice, Wind, Earth, Lightning, Water, Light, Dark).
+        auto DrawElementGlyph(const design_system& design, int element, const rect& bounds, float opacity) const -> bool;
         auto DrawSeekingParty(const design_system& design, const rect& bounds) const -> bool;
         auto DrawSelectionFrame(const design_system& design, const rect& bounds, D3DCOLOR color, float backgroundOpacity) const -> void;
         auto DrawSelectionArrow(const design_system& design, float tipX, float centerY, D3DCOLOR color) const -> void;

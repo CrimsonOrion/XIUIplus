@@ -292,6 +292,18 @@ namespace xiui::ui
         return true;
     }
 
+    auto native_ui_assets::DrawElementGlyph(const design_system& design, const int element, const rect& bounds, const float opacity) const -> bool
+    {
+        constexpr std::array images{native_ui_image::fire, native_ui_image::ice, native_ui_image::wind, native_ui_image::earth,
+            native_ui_image::lightning, native_ui_image::water, native_ui_image::light, native_ui_image::dark};
+        if (element < 0 || element >= static_cast<int>(images.size())) return false;
+        auto* texture = this->textures_[static_cast<size_t>(images[element])];
+        if (texture == nullptr || bounds.width <= 0 || bounds.height <= 0) return false;
+        const auto alpha = static_cast<uint32_t>(std::lround(std::clamp(opacity, 0.0f, 1.0f) * 255));
+        design.DrawTexture(texture, bounds, (alpha << 24) | 0xFFFFFF);
+        return true;
+    }
+
     auto native_ui_assets::DrawSeekingParty(const design_system& design, const rect& bounds) const -> bool
     {
         const auto index = static_cast<size_t>(native_ui_image::seeking_party);

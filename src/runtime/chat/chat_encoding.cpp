@@ -107,10 +107,12 @@ namespace xiui
                     continue;
                 }
             }
-            if (byte == 0xEF && i + 1 < text.size() && (text[i + 1] == 0x27 || text[i + 1] == 0x28))
+            // Gaiji: 0xEF 0x1F-0x26 are the element symbols, 0xEF 0x27/0x28 the auto-translate caps.
+            if (byte == 0xEF && i + 1 < text.size() && text[i + 1] >= 0x1F && text[i + 1] <= 0x28)
             {
+                const int code = text[i + 1];
                 result += ToUtf8(Decode(text.substr(start, i - start), 932));
-                result += text[i + 1] == 0x28 ? chat_cap_close : chat_cap_open;
+                result += code >= 0x27 ? ChatGlyph(code - 0x27) : ChatGlyph(chat_first_element_glyph + code - 0x1F);
                 start = i + 2; ++i;
                 continue;
             }
