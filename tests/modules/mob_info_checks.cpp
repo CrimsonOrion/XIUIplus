@@ -34,7 +34,7 @@ namespace xiui
         const bool retailMadfly = madfly != nullptr && MobDataName(*madfly) == "Madfly" && madfly->minimum_level >= 85;
         const bool retailPlaceholder = MobIsPlaceholder(17215867);
         // Foret de Hennetiel: retail's Zoldeff Jagil sits in the slot the snapshot gives a Skinsipper Chigoe, and
-        // the corrections make Perfidious Crab passive and Bellicose Tarichuk aggressive.
+        // the corrections make Perfidious Crab passive, and Bellicose Tarichuk and Arrapago Reef's Apkallu aggressive.
         const auto* slot = MobForEntity(17850691, 262, true);
         const auto* jagil = MobForEntity(17850691, 262, true, "Zoldeff Jagil");
         const auto* unnamed = MobForEntity(17850691, 262, true, "No Such Mob");
@@ -43,7 +43,9 @@ namespace xiui
             MobForEntity(17850691, 262, true, "Skinsipper Chigoe") == slot;
         const auto* crab = MobForEntity(17850409, 262, true, "Perfidious Crab");
         const auto* eft = MobForEntity(17850419, 262, true, "Bellicose Tarichuk");
-        const bool retailCorrections = crab != nullptr && (crab->flags & 1) == 0 && eft != nullptr && (eft->flags & 1) != 0;
+        const auto* apkallu = MobForEntity(16998411, 54, true, "Arrapago Apkallu");
+        const bool retailCorrections = crab != nullptr && (crab->flags & 1) == 0 && eft != nullptr && (eft->flags & 1) != 0 &&
+            apkallu != nullptr && MobDataName(*apkallu) == "Arrapago Apkallu" && (apkallu->flags & 1) != 0;
         SetMobDataRules(server_rules::horizon);
         const auto* wight = MobById(17580185);
         const bool phoenixData = wight != nullptr && MobDataName(*wight).starts_with("Wight") && std::string_view{MobDataSource()}.starts_with("Phoenix");
