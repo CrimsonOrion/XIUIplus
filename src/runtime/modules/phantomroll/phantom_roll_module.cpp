@@ -345,6 +345,12 @@ namespace xiui
             dieText.style.scale *= smallDie / dieSize;
             timerText.style.alignment = ui::text_alignment::right;
             const auto timerWidth = std::min(columnWidth * 0.4f, 64 * this->scale_);
+            const auto nameWidth = std::max(0.0f, columnWidth - timerWidth - smallDie - gap / 2);
+            // Drop "Roll" from every name when any of them would be cut off, so the rows match.
+            const bool fullNames = std::all_of(partyRolls.begin(), partyRolls.begin() + partyCount, [&](const phantom_roll_party& entry) {
+                const auto* roll = PhantomRollByAbility(entry.ability, this->Rules());
+                return roll == nullptr || fitsLine((std::string{roll->name} + " Roll").c_str(), nameWidth, 0);
+            });
             for (size_t i = 0; i < partyCount; ++i)
             {
                 const auto& entry = partyRolls[i];
@@ -358,10 +364,7 @@ namespace xiui
                 design.FillRoundedRect({die.x + 1, die.y + 1, smallDie - 2, smallDie - 2}, (color & 0xFFFFFF) | 0x50000000, 3 * this->scale_);
                 context.DrawText(entry.total == 0 ? "?" : std::to_string(entry.total).c_str(), die, die, TintTextProfile(dieText, color));
                 const auto nameX = x + smallDie + gap / 2;
-                const auto nameWidth = std::max(0.0f, x + columnWidth - timerWidth - nameX);
-                auto name = roll != nullptr ? std::string{roll->name} + " Roll" : "?";
-                if (roll != nullptr && !fitsLine(name.c_str(), nameWidth, 0)) name = roll->name;
-                drawLine(name, {nameX, rowY, nameWidth, partyRow}, 0);
+                drawLine(roll != nullptr ? std::string{roll->name} + (fullNames ? " Roll" : "") : "?", {nameX, rowY, nameWidth, partyRow}, 0);
                 const ui::rect timer{x + columnWidth - timerWidth, rowY, timerWidth, partyRow};
                 context.DrawText(entry.expires != 0 ? Remaining(entry.expires, this->now_, entry.estimated).c_str() : "--:--", timer, timer, timerText);
             }
