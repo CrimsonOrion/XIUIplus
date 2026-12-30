@@ -284,6 +284,20 @@ namespace xiui
         const auto drawLine = [&](const std::string& value, const ui::rect& row, const size_t profile, const D3DCOLOR* tint = nullptr) {
             context.DrawText(value.c_str(), row, row, tint != nullptr ? TintTextProfile(text[profile], *tint) : text[profile]);
         };
+        const auto fitsLine = [&](const char* value, const float width, const size_t profile) {
+            return design.MeasureText(value, text[profile].style) + 2 * this->scale_ <= width;
+        };
+        // The label and time share one text profile, so they would start at the same edge: put the time on the
+        // right, or centre it alone when the bar is too narrow for both or the profile sets its own placement.
+        const auto drawTimer = [&](const ui::rect& row, const char* label, const std::string& value, const float ratio, meter_animation_state& animation) {
+            const auto space = context.MeterTextBounds(row, meter).width;
+            const bool fits = text[3].placement == 0 &&
+                design.MeasureText(label, text[3].style) + design.MeasureText(value.c_str(), text[3].style) + 8 * this->scale_ <= space;
+            auto time = text[3];
+            time.style.alignment = fits ? ui::text_alignment::right : ui::text_alignment::center;
+            context.DrawMeter(row, fits ? label : "", value.c_str(), ratio, this->top_, this->bottom_, meter, animation, true,
+                &text[3], &time, ui::meter_text_anchor::center);
+        };
         for (size_t i = 0; i < seats.size(); ++i)
         {
             const auto& seat = seats[i];
@@ -304,10 +318,13 @@ namespace xiui
             drawLine(state, {x + dieSize + gap, y, columnWidth - dieSize - gap, rowHeight(1)}, 1, &color);
             if (roll != nullptr)
             {
-                const auto* format = this->compact_ ? i18n::Text("L %d / U %d") : i18n::Text("Lucky %d / Unlucky %d");
+                const auto hintWidth = columnWidth - dieSize - gap;
                 char hint[96]{};
-                std::snprintf(hint, sizeof(hint), format, roll->lucky, roll->unlucky);
-                drawLine(hint, {x + dieSize + gap, y + rowHeight(1), columnWidth - dieSize - gap, rowHeight(1)}, 1);
+                if (!this->compact_) std::snprintf(hint, sizeof(hint), i18n::Text("Lucky %d / Unlucky %d"), roll->lucky, roll->unlucky);
+                // Short labels when compact, or when the full ones would lose the unlucky number.
+                if (this->compact_ || !fitsLine(hint, hintWidth, 1))
+                    std::snprintf(hint, sizeof(hint), i18n::Text("L %d / U %d"), roll->lucky, roll->unlucky);
+                drawLine(hint, {x + dieSize + gap, y + rowHeight(1), hintWidth, rowHeight(1)}, 1);
             }
             y += std::max(dieSize, rowHeight(1) * 2) + 4 * this->scale_;
             if (this->potency_)
@@ -317,8 +334,7 @@ namespace xiui
                 y += rowHeight(2) + 4 * this->scale_;
             }
             const auto ratio = seat.expires > this->now_ && seat.duration > 0 ? std::clamp(static_cast<float>(seat.expires - this->now_) / seat.duration, 0.0f, 1.0f) : 0;
-            context.DrawMeter({x, y + meterHeight / 2, columnWidth, meter.height}, i18n::Text("Remaining"), Remaining(seat.expires, this->now_, !seat.observed).c_str(),
-                ratio, this->top_, this->bottom_, meter, this->animation_[i], true, &text[3], &text[3], ui::meter_text_anchor::center);
+            drawTimer({x, y + meterHeight / 2, columnWidth, meter.height}, i18n::Text("Remaining"), Remaining(seat.expires, this->now_, !seat.observed), ratio, this->animation_[i]);
         }
         if (partyCount != 0)
         {
@@ -342,7 +358,10 @@ namespace xiui
                 design.FillRoundedRect({die.x + 1, die.y + 1, smallDie - 2, smallDie - 2}, (color & 0xFFFFFF) | 0x50000000, 3 * this->scale_);
                 context.DrawText(entry.total == 0 ? "?" : std::to_string(entry.total).c_str(), die, die, TintTextProfile(dieText, color));
                 const auto nameX = x + smallDie + gap / 2;
-                drawLine(roll != nullptr ? std::string{roll->name} + " Roll" : "?", {nameX, rowY, std::max(0.0f, x + columnWidth - timerWidth - nameX), partyRow}, 0);
+                const auto nameWidth = std::max(0.0f, x + columnWidth - timerWidth - nameX);
+                auto name = roll != nullptr ? std::string{roll->name} + " Roll" : "?";
+                if (roll != nullptr && !fitsLine(name.c_str(), nameWidth, 0)) name = roll->name;
+                drawLine(name, {nameX, rowY, nameWidth, partyRow}, 0);
                 const ui::rect timer{x + columnWidth - timerWidth, rowY, timerWidth, partyRow};
                 context.DrawText(entry.expires != 0 ? Remaining(entry.expires, this->now_, entry.estimated).c_str() : "--:--", timer, timer, timerText);
             }
@@ -353,9 +372,8 @@ namespace xiui
             const auto* latest = sample ? &samples[1] : this->tracker_.LatestOpen();
             const auto chance = latest != nullptr && latest->total != 0 ? std::to_string(static_cast<int>(std::round(PhantomBustChance(latest->total) * 100))) + "%" : "unknown";
             drawLine("Base bust chance: " + chance + " (ordinary die)", {content.x, y, content.width, rowHeight(1)}, 1);
-            context.DrawMeter({content.x, y + rowHeight(1) + meterHeight / 2, content.width, meter.height}, i18n::Text("Double-Up"), Remaining(until, this->now_).c_str(),
-                std::clamp(static_cast<float>(until - this->now_) / 45000, 0.0f, 1.0f), this->top_, this->bottom_, meter, this->animation_[2], true,
-                &text[3], &text[3], ui::meter_text_anchor::center);
+            drawTimer({content.x, y + rowHeight(1) + meterHeight / 2, content.width, meter.height}, i18n::Text("Double-Up"), Remaining(until, this->now_),
+                std::clamp(static_cast<float>(until - this->now_) / 45000, 0.0f, 1.0f), this->animation_[2]);
         }
     }
 }
