@@ -54,5 +54,15 @@ namespace xiui
         std::vector<recast_entry> entries_{};
     };
 
+    struct ability_timer
+    {
+        uint32_t slot{}, timer{}, frames{};
+        bool usable{}; // You have an ability on this timer.
+    };
+
+    // The game can report a second timer, for an ability you don't have, that runs in step with one you do
+    // (Chocobo Jig also starts Vivacious Pulse). Returns whether timers[index] is one of those.
+    auto IsPhantomTimer(std::span<const ability_timer> timers, size_t index) -> bool;
+
     auto FormatRecastTime(float seconds, bool tenths) -> std::string;
 }

@@ -6,9 +6,20 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
+#include <vector>
 
 namespace xiui
 {
+    auto recast_source::Usable(IResourceManager* resources, ashita::player_view player, const uint32_t timer) const -> bool
+    {
+        if (timer == 0 || timer == 254 || this->KnownTimer(timer)) return true;
+        for (uint32_t id = 0x200; id < 0x700; ++id)
+            if (const auto* ability = resources->GetAbilityById(id); ability != nullptr && ability->RecastTimerId == timer &&
+                (player->HasAbility(ability->Id) || player->HasPetCommand(ability->Id)))
+                return true;
+        return false;
+    }
+
     auto recast_source::AbilityName(IResourceManager* resources, ashita::player_view player, const uint32_t timer) const -> std::string
     {
         static constexpr const char* primary[]{"Job ability", "Mighty Strikes", "Hundred Fists", "Benediction", "Manafont", "Chainspell",
@@ -27,6 +38,7 @@ namespace xiui
         if (timer == 195) return "Quick Draw";
         if (timer == 231) return "Stratagems";
         if (timer == 210) return "Maneuvers";
+        if (timer == 218) return "Jigs";
         if (timer == 10) return "Rune Enchantment";
         const IAbility* chosen = resources->GetAbilityByTimerId(timer);
         if (chosen == nullptr || !player->HasAbility(chosen->Id))
@@ -83,11 +95,18 @@ namespace xiui
         }
         this->available_ = true;
         std::array<bool, 256> seen{};
+        std::vector<ability_timer> timers;
         for (uint32_t slot = 0; slot < 32; ++slot)
         {
             const auto timer = recast->GetAbilityTimerId(slot), frames = recast->GetAbilityTimer(slot);
             if (frames == 0 || timer >= seen.size() || (timer == 0 && slot != 0) || timer == 92 || seen[timer]) continue;
             seen[timer] = true;
+            timers.push_back({slot, timer, frames, this->Usable(resources, player, timer)});
+        }
+        for (size_t index = 0; index < timers.size(); ++index)
+        {
+            if (IsPhantomTimer(timers, index)) continue;
+            const auto slot = timers[index].slot, timer = timers[index].timer, frames = timers[index].frames;
             recast_sample sample{recast_kind::ability, timer};
             sample.remaining = frames / 60.0f;
             sample.name = this->AbilityName(resources, player, timer);

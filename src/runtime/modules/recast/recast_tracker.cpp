@@ -85,6 +85,16 @@ namespace xiui
         std::erase_if(this->entries_, [now](const auto& entry) { return entry.ready && now >= entry.ready_at + 30000; });
     }
 
+    auto IsPhantomTimer(const std::span<const ability_timer> timers, const size_t index) -> bool
+    {
+        if (index >= timers.size() || timers[index].usable) return false;
+        const auto frames = timers[index].frames;
+        // The timers are read one after another, so a frame can pass in between.
+        return std::any_of(timers.begin(), timers.end(), [frames](const auto& other) {
+            return other.usable && std::max(other.frames, frames) - std::min(other.frames, frames) <= 2;
+        });
+    }
+
     auto FormatRecastTime(const float seconds, const bool tenths) -> std::string
     {
         const float remaining = std::isfinite(seconds) ? std::max(0.0f, seconds) : 0;

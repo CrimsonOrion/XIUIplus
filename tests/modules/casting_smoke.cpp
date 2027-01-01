@@ -225,6 +225,14 @@ namespace xiui
             module_render_context context{design, nullptr, true};
             restored.Render({}, context);
             Check(restored.State().bounds.height == 65, "text-only row height and spacing ignore the saved icon size");
+            const std::array<ability_timer, 2> jigs{{{1, 218, 3246, true}, {2, 242, 3245, false}}};
+            Check(!IsPhantomTimer(jigs, 0) && IsPhantomTimer(jigs, 1), "a timer for an ability you lack that mirrors one you have is hidden");
+            const std::array<ability_timer, 3> apart{{{1, 218, 3246, true}, {2, 242, 1800, false}, {3, 220, 3246, true}}};
+            Check(!IsPhantomTimer(apart, 0) && !IsPhantomTimer(apart, 1) && !IsPhantomTimer(apart, 2),
+                "abilities you have and timers running on their own stay listed");
+            const std::array<ability_timer, 2> unknown{{{1, 218, 600, false}, {2, 242, 600, false}}};
+            Check(!IsPhantomTimer(unknown, 0) && !IsPhantomTimer(unknown, 1) && !IsPhantomTimer(unknown, 5),
+                "nothing is hidden when no matching ability is yours");
             runtime.recast_source_.Update(nullptr, 1000);
             Check(!runtime.recast_source_.Available() && !runtime.recast_.ShouldRender({}), "unavailable or idle sources create no live timers");
         }
