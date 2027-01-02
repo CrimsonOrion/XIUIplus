@@ -46,6 +46,11 @@ namespace xiui
         const auto* apkallu = MobForEntity(16998411, 54, true, "Arrapago Apkallu");
         const bool retailCorrections = crab != nullptr && (crab->flags & 1) == 0 && eft != nullptr && (eft->flags & 1) != 0 &&
             apkallu != nullptr && MobDataName(*apkallu) == "Arrapago Apkallu" && (apkallu->flags & 1) != 0;
+        // Retail lets sleep land on Ru'Aun Gardens' Dark Elemental; White Mages learn Auto Regen at level 25.
+        const auto* elemental = MobForEntity(17309879, 130, true, "Dark Elemental");
+        const bool retailImmunities = elemental != nullptr && MobDataName(*elemental) == "Dark Elemental" && (elemental->immunity & 0x1800) == 0;
+        const auto* healer = MobById(16797770);
+        const bool retailTraits = healer != nullptr && MobJobs(*healer).starts_with("WHM") && (healer->traits & 1) != 0;
         SetMobDataRules(server_rules::horizon);
         const auto* wight = MobById(17580185);
         const bool phoenixData = wight != nullptr && MobDataName(*wight).starts_with("Wight") && std::string_view{MobDataSource()}.starts_with("Phoenix");
@@ -54,6 +59,8 @@ namespace xiui
         if (!check(retailMadfly && retailPlaceholder, "LandSandBoat records and placeholders resolve by server ID")) return false;
         if (!check(retailNames, "a slot holding another mob's record gives way to the nearest record with the entity's name")) return false;
         if (!check(retailCorrections, "retail corrections change the recorded aggression")) return false;
+        if (!check(retailImmunities, "Ru'Aun Gardens' Dark Elemental can be slept")) return false;
+        if (!check(retailTraits, "job traits reach the LandSandBoat snapshot")) return false;
         if (!check(phoenixData && MobById(16781313) == mob, "Horizon and Phoenix keep the Phoenix snapshot")) return false;
         mob_record sample{}; sample.immunity = 0x800; sample.minimum_level = sample.maximum_level = 75;
         if (!check(MobImmunities(sample) == "Light Sleep" && MobLevel(sample) == "Lv. 75", "light sleep immunity does not imply dark sleep immunity")) return false;

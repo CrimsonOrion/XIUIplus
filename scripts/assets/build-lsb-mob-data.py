@@ -121,18 +121,24 @@ class Scripts:
         return self.facts[key]
 
 
-TRAIT_ROW = re.compile(r"INSERT INTO `traits` VALUES \((\d+),'[^']*',(\d+),(\d+),(\d+),(\d+),(-?\d+),(?:NULL|'[^']*'),(\d+)\)")
-TRAIT_MOD_BITS = {370: REGEN, 369: REFRESH, 368: REGAIN, 291: COUNTER}
+TRAIT_MODS = {'regen': REGEN, 'refresh': REFRESH, 'regain': REGAIN, 'counter': COUNTER}
 
 
-def load_job_traits(source):
-    """(job, level, trait bit) for the job traits that give a mob Regen, Refresh, Regain or Counter (sql/traits.sql)."""
-    path = source / "sql/traits.sql"
-    rows = []
-    for match in TRAIT_ROW.finditer(path.read_text(encoding="utf-8", errors="replace") if path.exists() else ''):
-        _, job, level, _, modifier, value, merit = map(int, match.groups())
-        if merit == 0 and value > 0 and modifier in TRAIT_MOD_BITS:
-            rows.append((job, level, TRAIT_MOD_BITS[modifier]))
+def load_job_traits(source, job_ids):
+    """(job, level, trait bit) for the job traits that give a mob Regen, Refresh, Regain or Counter (data/traits.yaml)."""
+    rows, found = [], set()
+    for trait in read_yaml(source / "data/traits.yaml")["traits"].values():
+        for job, levels in (trait.get("jobs") or {}).items():
+            for rank, entry in levels.items():
+                level = entry["level"] if isinstance(entry, dict) else entry
+                for name, value in ((trait.get("ranks") or {}).get(rank) or {}).items():
+                    if name in TRAIT_MODS and value > 0:
+                        rows.append((job_ids[job], level, TRAIT_MODS[name]))
+                        found.add(name)
+    # No job trait gives Regain. Without the others the format has changed, and the snapshot would lose them unnoticed.
+    missing = {'regen', 'refresh', 'counter'} - found
+    if missing:
+        sys.exit(f"data/traits.yaml: no job trait gives {', '.join(sorted(missing))}")
     return rows
 
 
@@ -169,6 +175,13 @@ def corrected_flags(flags, correction):
     return flags
 
 
+def check_matched(corrections, matched):
+    for zone_id, mobs in corrections.items():
+        for name in mobs:
+            if (zone_id, name) not in matched:
+                sys.exit(f"{CORRECTIONS.name}: no '{name}' in zone {zone_id}")
+
+
 def patch(corrections):
     """Apply the corrections to the lsb_mobs.bin already in the tree."""
     path = ROOT / "assets/mobs/lsb_mobs.bin"
@@ -193,10 +206,7 @@ def patch(corrections):
         if flags != data[offset + FLAGS_OFFSET]:
             data[offset + FLAGS_OFFSET] = flags
             changed += 1
-    for zone_id, mobs in corrections.items():
-        for name in mobs:
-            if (zone_id, name) not in matched:
-                sys.exit(f"{CORRECTIONS.name}: no '{name}' in zone {zone_id}")
+    check_matched(corrections, matched)
     path.write_bytes(data)
     print(f"Corrections: {changed} records changed for {len(matched)} mobs")
 
@@ -366,8 +376,8 @@ def build(source, commit):
     species = load_species(source)
     enums = {name: read_yaml(source / f"data/enums/{name}.yaml")["values"]
              for name in ("zone", "job", "detects", "immunity")}
-    enums["job_traits"] = load_job_traits(source)
-    corrections = load_corrections()
+    enums["job_traits"] = load_job_traits(source, enums["job"])
+    corrections, matched = load_corrections(), set()
     rows, edges, zones, script_links = {}, set(), 0, [0]
     scripts = Scripts(source, enums["immunity"])
     names, offsets = bytearray(), {}
@@ -401,6 +411,8 @@ def build(source, commit):
             if not template_key or template_key not in templates:
                 continue
             name = display_name(template_key, templates[template_key])
+            if name in corrections.get(str(zone_id), {}):
+                matched.add((str(zone_id), name))
             if name not in offsets:
                 offsets[name] = len(names)
                 names.extend(name.encode("utf-8") + b"\0")
@@ -409,6 +421,7 @@ def build(source, commit):
                                          scripts.facts_for(enum_name, spawn.get("script") or template_key),
                                          corrections.get(str(zone_id), {}).get(name, {}))
 
+    check_matched(corrections, matched)
     data = b"".join(rows[key] for key in sorted(rows))
     count = len(rows)
     (ROOT / "assets/mobs/lsb_mobs.bin").write_bytes(struct.pack('<4s3I', b'XIM2', count, RECORD.size, len(names)) + data + names)
