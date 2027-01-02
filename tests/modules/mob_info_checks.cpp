@@ -51,6 +51,11 @@ namespace xiui
         const bool retailImmunities = elemental != nullptr && MobDataName(*elemental) == "Dark Elemental" && (elemental->immunity & 0x1800) == 0;
         const auto* healer = MobById(16797770);
         const bool retailTraits = healer != nullptr && MobJobs(*healer).starts_with("WHM") && (healer->traits & 1) != 0;
+        // LandSandBoat lists no job for these two; only the kind of mob that has real ones is a WAR by default.
+        const auto* rabbit = MobForEntity(17186822, 100, true, "Wild Rabbit");
+        const auto* orc = MobForEntity(17186886, 100, true, "Orcish Fodder");
+        const bool retailJobs = rabbit != nullptr && MobDataName(*rabbit) == "Wild Rabbit" && MobJobs(*rabbit).empty() &&
+            orc != nullptr && MobDataName(*orc) == "Orcish Fodder" && MobJobs(*orc) == "WAR";
         SetMobDataRules(server_rules::horizon);
         const auto* wight = MobById(17580185);
         const bool phoenixData = wight != nullptr && MobDataName(*wight).starts_with("Wight") && std::string_view{MobDataSource()}.starts_with("Phoenix");
@@ -61,6 +66,7 @@ namespace xiui
         if (!check(retailCorrections, "retail corrections change the recorded aggression")) return false;
         if (!check(retailImmunities, "Ru'Aun Gardens' Dark Elemental can be slept")) return false;
         if (!check(retailTraits, "job traits reach the LandSandBoat snapshot")) return false;
+        if (!check(retailJobs, "a missing job is WAR only for kinds of mob that have jobs")) return false;
         if (!check(phoenixData && MobById(16781313) == mob, "Horizon and Phoenix keep the Phoenix snapshot")) return false;
         mob_record sample{}; sample.immunity = 0x800; sample.minimum_level = sample.maximum_level = 75;
         if (!check(MobImmunities(sample) == "Light Sleep" && MobLevel(sample) == "Lv. 75", "light sleep immunity does not imply dark sleep immunity")) return false;

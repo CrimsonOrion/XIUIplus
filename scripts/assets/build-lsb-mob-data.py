@@ -39,6 +39,11 @@ ABSORB_MODS = ['fire_absorb', 'ice_absorb', 'wind_absorb', 'earth_absorb', 'ltng
 PHYSICAL = [('slashing', 'slash_sdt'), ('piercing', 'pierce_sdt'), ('blunt', 'impact_sdt'), ('h2h', 'hth_sdt')]
 # headsup_dump.cpp's kStatusRankMods.
 STATUS_RANKS = ['paralyze', 'bind', 'silence', 'slow', 'poison', 'light_sleep', 'dark_sleep', 'blind', 'stun', 'gravity']
+# The server makes a mob with no listed job a WAR. That only means something for kinds of mob that have real jobs.
+JOB_FAMILIES = {"aern", "antica", "bugbear", "demon", "dvergr", "fomor", "gigas", "goblin", "lamiae", "mamool_ja", "orc",
+                "qiqirn", "quadav", "sahagin", "shadow", "tonberry", "troll", "velkk", "yagudo"}
+# Temenos and Apollyon: many mobs are named for other jobs' armor, so a missing job is unknown.
+UNKNOWN_JOB_ZONES = {37, 38}
 # HeadsUp gen_mobdata.py MobFlag and Trait.
 AGGRESSIVE, ALWAYS_AGGRO, NO_AGGRO, NOTORIOUS, CHARMABLE, LINK, TRUE_DETECTION, FOLLOWS = 1, 2, 4, 8, 16, 32, 64, 128
 REGEN, REFRESH, REGAIN, SHADOWS, COUNTER = 1, 2, 4, 8, 16
@@ -76,10 +81,11 @@ def merge(base, override):
 def load_species(source):
     species = {}
     for ecosystem in read_yaml(source / "data/ecosystems.yaml")["ecosystems"].values():
-        for family in ecosystem["families"].values():
+        for family_name, family in ecosystem["families"].items():
             family_attributes = merge(ecosystem.get("attributes"), family.get("attributes"))
             for name, entry in family["species"].items():
                 species[name] = merge(family_attributes, entry.get("attributes"))
+                species[name]["family"] = family_name
     return species
 
 
@@ -259,7 +265,10 @@ def record(spawn_id, zone_id, name_offset, template, spawn, species, enums, plac
             traits |= bit
     absorbs = sum(1 << bit for bit, mod in enumerate(ABSORB_MODS) if mods.get(mod, 0) >= 100)
 
-    jobs = attributes.get("jobs") or ["war", "war"]  # the server's default job
+    jobs = attributes.get("jobs")
+    if not jobs:
+        known = attributes["family"] in JOB_FAMILIES or spawn.get("template", "").lower().endswith("_war")
+        jobs = ["war"] if known and zone_id not in UNKNOWN_JOB_ZONES else ["none"]
     main = enums["job"].get(jobs[0], 0)
     sub = enums["job"].get(jobs[1], 0) if len(jobs) > 1 else main
     level = spawn.get("level") or [0, 0]
